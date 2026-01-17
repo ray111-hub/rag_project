@@ -1,0 +1,52 @@
+% Short write-up for the RAG PDF Q&A app
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\title{Short Write-up: RAG PDF Q\&A App}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{Cloud Resources Used}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Lightning Studio / API Builder}: Hosts both the FastAPI backend and Streamlit frontend. It provides an easy path to deploy a small production-like app with public URL and port mapping, without extra infrastructure setup. Deployed on Lightning AI Cloud.
+  \item \textbf{Supabase (Postgres + Auth + REST)}: Used for authentication, relational data (sessions, messages, documents), and vector storage (pgvector). It reduces operational overhead while still providing a production-friendly database layer.
+  \item \textbf{OpenAI-compatible LLM endpoint (Qwen)}: Used for embeddings and chat completions to keep costs manageable while retaining acceptable latency.
+\end{itemize}
+
+\section*{Key Decisions and Tradeoffs}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Streamlit for UI}: Selected to maximize speed of iteration and reduce front-end engineering time. The tradeoff is limited UI customization and less flexibility for complex interactions compared to a full React stack.
+  \item \textbf{FastAPI + Supabase for Auth/DB}: Offloads authentication and database operations to a managed service for rapid MVP delivery. The tradeoff is tighter coupling to Supabase conventions and additional complexity when enabling strict RLS policies.
+  \item \textbf{Unstructured PDF parser}: Chosen to better preserve complex layouts and formulas compared to simple text extractors. The tradeoff is higher latency/cost and reliance on a managed parsing service.
+  \item \textbf{Hybrid retrieval (0.3 keyword + 0.7 vector)}: Mathematical documents contain many technical terms; keyword matching improves recall while vector search captures semantic similarity. The tradeoff is weight tuning to reduce irrelevant matches in noisy sections (e.g., references).
+  \item \textbf{Parent--child chunking}: Each document is split into smaller child chunks for retrieval (higher precision on keywords and short spans) and larger parent chunks for generation (full theorem/proof context). The retrieval pipeline first selects top child chunks, then maps them to their parent IDs and deduplicates parents before sending them to the LLM. The tradeoff is additional storage and more complex logic (parent mapping, deduplication, and filtering), but it significantly reduces fragmented context in answers.
+  \item \textbf{Embedding model choice (qwen3-embedding-0.6b)}: A smaller model keeps ingestion cost and latency low. The tradeoff is weaker retrieval quality compared to larger embeddings, requiring re-indexing if a stronger model is adopted later.
+\end{itemize}
+
+\section*{Cost Control}
+\begin{itemize}[leftmargin=1.2em]
+  \item Use a smaller embedding model (qwen3-embedding-0.6b) to reduce embedding costs.
+  \item Use free tiers where possible (Supabase and Lightning).
+\end{itemize}
+
+\section*{What I Would Improve for Production}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Parsing Quality}: Use a math-aware parser (e.g., Mathpix/LlamaParse) to better preserve formulas. The current pipeline prefers Unstructured SDK when configured; otherwise it falls back to \texttt{pypdf}.
+  \item \textbf{Search Quality}: Add a lightweight reranker and tune hybrid weights per document type.
+  \item \textbf{Query Enhancement}: Rewrite user queries or use HyDE to generate a synthetic answer for retrieval, improving semantic coverage before vector search.
+  \item \textbf{Vector Store}: Migrate from Postgres-only storage to specialized vector databases (e.g., Qdrant, Milvus, Weaviate) or hybrid setups (pgvector + external ANN) for faster and more scalable similarity search.
+  \item \textbf{Frontend UX}: Redesign the UI with a more polished layout, clearer visual hierarchy, and improved spacing/typography for a more user-friendly experience.
+  \item \textbf{Security}: Implement stricter RLS policies and enforce row-level access for all tables.
+  \item \textbf{Observability}: Add structured logs, tracing, and monitoring for latency and error rates.
+  \item \textbf{Scaling}: Move ingestion to background jobs and add async workers for large PDFs.
+\end{itemize}
+
+\section*{Time Spent}
+Approximately \textbf{6 hours}.
+
+\end{document}
